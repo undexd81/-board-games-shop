@@ -1,0 +1,57 @@
+INSERT 0 100000
+ANALYZE
+SET
+                                                                                                QUERY PLAN                                                                                                 
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ GroupAggregate  (cost=2900.29..2900.32 rows=1 width=474) (actual time=7.389..7.396 rows=4 loops=1)
+   Group Key: (date_trunc('month'::text, o.issued_at)), e.id
+   Filter: (count(*) >= 3)
+   Rows Removed by Filter: 1
+   Buffers: shared hit=1151
+   ->  Sort  (cost=2900.29..2900.29 rows=1 width=437) (actual time=7.375..7.378 rows=14 loops=1)
+         Sort Key: (date_trunc('month'::text, o.issued_at)), e.id
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=1151
+         ->  Nested Loop  (cost=0.00..2900.28 rows=1 width=437) (actual time=0.062..7.364 rows=14 loops=1)
+               Join Filter: (e.id = o.employee_id)
+               Rows Removed by Join Filter: 29
+               Buffers: shared hit=1151
+               ->  Seq Scan on orders o  (cost=0.00..2887.35 rows=1 width=19) (actual time=0.054..7.338 rows=14 loops=1)
+                     Filter: ((issued_at >= '2026-11-01 00:00:00+00'::timestamp with time zone) AND (issued_at < '2026-12-01 00:00:00+00'::timestamp with time zone) AND ((status)::text = 'выдан'::text))
+                     Rows Removed by Filter: 100006
+                     Buffers: shared hit=1137
+               ->  Seq Scan on employees e  (cost=0.00..11.30 rows=130 width=426) (actual time=0.001..0.001 rows=3 loops=14)
+                     Buffers: shared hit=14
+ Planning:
+   Buffers: shared hit=73
+ Planning Time: 0.311 ms
+ Execution Time: 7.424 ms
+(23 rows)
+
+CREATE INDEX
+ANALYZE
+                                                                                QUERY PLAN                                                                                
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ GroupAggregate  (cost=16.61..16.64 rows=1 width=474) (actual time=0.070..0.076 rows=4 loops=1)
+   Group Key: (date_trunc('month'::text, o.issued_at)), e.id
+   Filter: (count(*) >= 3)
+   Rows Removed by Filter: 1
+   Buffers: shared hit=29 read=2
+   ->  Sort  (cost=16.61..16.61 rows=1 width=437) (actual time=0.062..0.064 rows=14 loops=1)
+         Sort Key: (date_trunc('month'::text, o.issued_at)), e.id
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=29 read=2
+         ->  Nested Loop  (cost=0.44..16.60 rows=1 width=437) (actual time=0.036..0.053 rows=14 loops=1)
+               Buffers: shared hit=29 read=2
+               ->  Index Scan using orders_issued_at_issued_idx on orders o  (cost=0.29..8.31 rows=1 width=19) (actual time=0.024..0.027 rows=14 loops=1)
+                     Index Cond: ((issued_at >= '2026-11-01 00:00:00+00'::timestamp with time zone) AND (issued_at < '2026-12-01 00:00:00+00'::timestamp with time zone))
+                     Buffers: shared hit=1 read=2
+               ->  Index Scan using employees_pkey on employees e  (cost=0.14..8.16 rows=1 width=426) (actual time=0.001..0.001 rows=1 loops=14)
+                     Index Cond: (id = o.employee_id)
+                     Buffers: shared hit=28
+ Planning:
+   Buffers: shared hit=24 read=1
+ Planning Time: 0.285 ms
+ Execution Time: 0.107 ms
+(21 rows)
+
