@@ -5,34 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ход за вами — рабочее место сотрудника</title>
   <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
 </head>
 <body>
 <header class="top"><div class="wrap top-inner"><a class="brand" href="#top"><span class="logo" aria-hidden="true">✳</span><span>Ход за вами<small>Магазин настольных игр</small></span></a><nav aria-label="Разделы страницы"><a href="#orders">Заказы</a><a href="#add">Добавить игру</a><a href="#report">Отчёт</a></nav></div></header>
 <main class="wrap" id="top">
-  <section class="intro"><div><p class="eyebrow">РАБОЧЕЕ МЕСТО СОТРУДНИКА</p><h1>Заказы и выдачи</h1><p>Следите за выдачами и готовьте состав заказа в одном месте.</p></div><div class="notice"><strong>Демонстрация интерфейса</strong><span>Данные из учебной базы. Поиск и отправка появятся в ДЗ 8.</span></div></section>
+  <section class="intro"><div><p class="eyebrow">РАБОЧЕЕ МЕСТО СОТРУДНИКА</p><h1>Заказы и выдачи</h1><p>Следите за выдачами и готовьте состав заказа в одном месте.</p></div><div class="notice"><strong>Демонстрация интерфейса</strong><span>Данные меняются только в браузере и сбрасываются при перезагрузке. PostgreSQL не изменяется.</span></div></section>
   <div class="layout">
     <section class="panel orders" id="orders" aria-labelledby="orders-title">
-      <div class="section-head"><div><p class="eyebrow">ИСТОРИЯ ВЫДАЧ</p><h2 id="orders-title">Последние заказы</h2><p>10 последних выданных заказов. Даты указаны в UTC.</p></div><span class="count">10 записей</span></div>
-      <label class="field search" for="search">Поиск по номеру или сотруднику<input id="search" type="search" placeholder="Например, № 15 или Дарья" aria-describedby="search-note"></label><p class="hint" id="search-note">Поиск пока не работает — это макет.</p>
-      <div class="table-wrap"><table><caption class="sr-only">Десять последних выданных заказов</caption><thead><tr><th scope="col">Заказ</th><th scope="col">Сотрудник</th><th scope="col">Выдан · UTC</th><th scope="col">Сумма</th><th scope="col">Статус</th></tr></thead><tbody>
-        <tr><th scope="row">№ 2</th><td>Борис Фомин</td><td>01.12.2026 00:00</td><td>4 825 ₽</td><td><span class="badge">Выдан</span></td></tr>
-        <tr><th scope="row">№ 15</th><td>Дарья Сидорова</td><td>03.11.2026 03:00</td><td>2 675 ₽</td><td><span class="badge">Выдан</span></td></tr>
-        <tr><th scope="row">№ 14</th><td>Глеб Романов</td><td>03.11.2026 02:00</td><td>7 650 ₽</td><td><span class="badge">Выдан</span></td></tr>
-        <tr><th scope="row">№ 13</th><td>Виктория Тарасова</td><td>03.11.2026 01:00</td><td>4 850 ₽</td><td><span class="badge">Выдан</span></td></tr>
-        <tr><th scope="row">№ 12</th><td>Борис Фомин</td><td>03.11.2026 00:00</td><td>2 300 ₽</td><td><span class="badge">Выдан</span></td></tr>
-        <tr><th scope="row">№ 11</th><td>Алиса Зайцева</td><td>02.11.2026 23:00</td><td>6 525 ₽</td><td><span class="badge">Выдан</span></td></tr>
-        <tr><th scope="row">№ 10</th><td>Дарья Сидорова</td><td>02.11.2026 22:00</td><td>4 100 ₽</td><td><span class="badge">Выдан</span></td></tr>
-        <tr><th scope="row">№ 9</th><td>Глеб Романов</td><td>02.11.2026 21:00</td><td>1 925 ₽</td><td><span class="badge">Выдан</span></td></tr>
-        <tr><th scope="row">№ 8</th><td>Виктория Тарасова</td><td>02.11.2026 20:00</td><td>5 400 ₽</td><td><span class="badge">Выдан</span></td></tr>
-        <tr><th scope="row">№ 7</th><td>Борис Фомин</td><td>02.11.2026 19:00</td><td>3 350 ₽</td><td><span class="badge">Выдан</span></td></tr>
-      </tbody></table></div><p class="hint">Выданные заказы показаны для просмотра; добавлять игры можно в созданный заказ.</p>
+      <div class="section-head"><div><p class="eyebrow">ИСТОРИЯ ВЫДАЧ</p><h2 id="orders-title">Последние заказы</h2><p>10 последних выданных заказов. Даты указаны в UTC.</p></div><span class="count"><span id="count">10</span> записей</span></div>
+      <label class="field search" for="search">Поиск по номеру или сотруднику<input id="search" type="search" placeholder="Например, № 15 или Дарья" aria-describedby="search-note"></label><p class="hint" id="search-note">По номеру или имени сотрудника. <button class="link-button" id="reset-search" type="button">Сбросить поиск</button></p><p id="empty" class="hint" hidden>Совпадений нет. Сбросьте поиск.</p>
+      <div class="table-wrap"><table><caption class="sr-only">Десять последних выданных заказов</caption><thead><tr><th scope="col">Заказ</th><th scope="col">Сотрудник</th><th scope="col">Выдан · UTC</th><th scope="col">Сумма</th><th scope="col">Статус</th></tr></thead><tbody id="orders-body"></tbody></table></div><p class="hint">Сначала показаны 10 последних выданных заказов из ДЗ 3; ниже — созданные заказы, доступные для операции.</p>
     </section>
     <section class="panel form-panel" id="add" aria-labelledby="add-title"><p class="eyebrow">СОСТАВ ЗАКАЗА</p><h2 id="add-title">Добавить игру</h2><p>Пример операции для созданного заказа из ДЗ 5.</p>
-      <form><label class="field" for="order">Заказ<select id="order" name="order"><option selected>№ 18 · Создан · 3 050 ₽</option></select></label>
-      <label class="field" for="game">Настольная игра<select id="game" name="game"><option selected>№ 20 · Зимняя экспедиция</option></select></label>
-      <label class="field" for="quantity">Количество, шт.<input type="number" id="quantity" name="quantity" min="1" max="30" value="1"></label>
-      <div class="selection"><span>Выбрано для добавления</span><strong>№ 18 + «Зимняя экспедиция»</strong><small>1 шт. × 3 300 ₽ · доступно 30 шт.</small></div>
-      <button type="button" disabled>Добавить в заказ</button><p class="hint">Кнопка отключена до ДЗ 8. Выбор и данные примера статичны; изменения полей пока не пересчитываются.</p></form>
+      <form id="add-form" novalidate>
+      <label class="field" for="order">Заказ<select id="order" name="order" aria-describedby="order-error"></select></label><p class="error" id="order-error" role="alert"></p>
+      <label class="field" for="game">Настольная игра<select id="game" name="game" aria-describedby="game-error"></select></label><p class="error" id="game-error" role="alert"></p>
+      <label class="field" for="quantity">Количество, шт.<input type="number" id="quantity" name="quantity" min="1" step="1" value="1" aria-describedby="quantity-error"></label><p class="error" id="quantity-error" role="alert"></p>
+      <div class="selection" id="selection" aria-live="polite"></div>
+      <button type="submit">Добавить в заказ</button><p id="result" class="result" role="status" aria-live="polite"></p><p class="hint">Изменения сохраняются только до перезагрузки страницы.</p></form>
     </section>
   </div>
   <section class="panel report" id="report" aria-labelledby="report-title"><div class="section-head"><div><p class="eyebrow">ОТЧЁТ ПО КОМАНДЕ</p><h2 id="report-title">Выдачи за ноябрь</h2><p>01.11–30.11.2026 · UTC · не менее 3 выдач на сотрудника</p></div><span class="count">4 сотрудника</span></div>
