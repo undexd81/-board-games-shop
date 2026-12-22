@@ -17,7 +17,7 @@
 5. После оплаты менеджер меняет статус заказа на `оплачен`. Когда товары переданы покупателю, он указывает дату выдачи и устанавливает статус `выдан`. Если заказ не был оплачен, его можно отменить, а зарезервированные товары вернуть в доступный остаток.
 6. Сотрудник склада оформляет поставку: выбирает поставщика, добавляет игры и количество, после чего остатки товаров увеличиваются.
 
-В сценарии создаются или изменяются записи `customers`, `employees`, `orders`, `order_items`, `games`, `suppliers`, `deliveries` и `delivery_items`. Связующие таблицы `order_items` и `delivery_items` позволяют хранить состав заказов и поставок.
+В сценарии используются записи `customers`, `employees`, `orders`, `order_items`, `games`, `suppliers`, `deliveries` и `delivery_items`. Связующие таблицы `order_items` и `delivery_items` позволяют хранить состав заказов и поставок.
 
 ## Правила данных
 
@@ -30,10 +30,10 @@
 - Цена товара в позиции поставки также фиксируется на момент приёмки. Она нужна для анализа закупочной стоимости.
 - Статусы заказа: `создан`, `оплачен`, `выдан`, `отменён`. Обычный порядок переходов: создан → оплачен → выдан. Заказ со статусом `создан` можно отменить; при отмене резерв возвращается в доступный остаток.
 - Заказ со статусом `выдан` нельзя редактировать. Для возврата товара в будущем можно добавить отдельную таблицу возвратов.
-- - Остаток товара не может быть отрицательным. Доступный остаток рассчитывается как общий остаток минус зарезервированное количество.
+- Остаток товара не может быть отрицательным. Доступный остаток рассчитывается как общий остаток минус зарезервированное количество.
 - Зарезервированное количество не может превышать общий остаток: `reserved_quantity <= stock_quantity`.
 - При создании заказа значение `reserved_quantity` увеличивается на количество добавленных товаров. При отмене заказа уменьшается только `reserved_quantity`, а `stock_quantity` не меняется.
-- При выдаче заказа значения `stock_quantity` и `reserved_quantity` уменьшаются на количество выданных экземпляров. Все изменения остатков выполняются в одной транзакции. Доступный остаток рассчитывается как общий остаток минус зарезервированное количество.
+- При выдаче заказа значения `stock_quantity` и `reserved_quantity` уменьшаются на количество выданных экземпляров. Все изменения остатков выполняются в одной транзакции.
 - Сумма заказа рассчитывается как сумма `quantity * unit_price` по всем его позициям. Итоговую сумму можно хранить в заказе как снимок, но источником расчёта остаются позиции.
 - Поставка не может содержать нулевое или отрицательное количество. После подтверждения поставки количество товаров увеличивает остаток на складе.
 
@@ -151,3 +151,127 @@
 Состав заказа вынесен из таблицы `orders` в `order_items`. Если хранить список игр и количество прямо в заказе, в одной ячейке появились бы повторяющиеся группы данных, которые сложно проверять и считать. Отдельная таблица позволяет хранить каждую игру отдельной строкой, выполнять агрегирование и задавать внешний ключ на каталог `games`.
 
 Каталог игры и её текущий остаток хранятся в `games`, а цена на момент продажи — в `order_items.unit_price`. Благодаря этому изменение цены в каталоге не меняет историю уже оформленных заказов.
+
+## Реализация и ограничения
+
+`schema.sql` содержит восемь таблиц и ограничения PostgreSQL; `seed.sql` добавляет демонстрационные данные. `total_amount` — сохранённая сумма позиций; в тестовом наборе она рассчитана по ним. Операции заказа и поставки, пересчёт суммы и остатков, защита от повторной приёмки, переходы статусов и запрет редактирования выданного заказа должны обеспечиваться приложением в транзакциях. Эти межтабличные правила не автоматизированы триггерами в SQL-скриптах. При параллельных заказах приложение должно блокировать соответствующие строки товаров или атомарно проверять наличие. Ограничения столбцов, внешних ключей, статусов, дат и `reserved_quantity <= stock_quantity` проверяются самой БД.
+
+### ER-диаграмма фактической схемы
+
+```mermaid
+erDiagram
+    customers o|--o{ orders : places
+    employees ||--o{ orders : handles
+    orders ||--o{ order_items : contains
+    games ||--o{ order_items : ordered
+    suppliers ||--o{ deliveries : supplies
+    employees ||--o{ deliveries : receives
+    deliveries ||--o{ delivery_items : contains
+    games ||--o{ delivery_items : delivered
+
+    customers {
+        bigint id PK
+        varchar full_name
+        varchar phone UK
+        varchar email
+        timestamptz created_at
+    }
+    employees {
+        bigint id PK
+        varchar full_name
+        varchar role
+        varchar phone
+    }
+    games {
+        bigint id PK
+        varchar title
+        varchar publisher
+        varchar genre
+        smallint age_limit
+        smallint players_from
+        smallint players_to
+        numeric price
+        integer stock_quantity
+        integer reserved_quantity
+        varchar sku UK
+    }
+    suppliers {
+        bigint id PK
+        varchar name UK
+        varchar phone
+        varchar email
+    }
+    orders {
+        bigint id PK
+        bigint customer_id FK
+        bigint employee_id FK
+        varchar status
+        timestamptz created_at
+        timestamptz paid_at
+        timestamptz issued_at
+        numeric total_amount
+    }
+    order_items {
+        bigint order_id PK,FK
+        bigint game_id PK,FK
+        integer quantity
+        numeric unit_price
+    }
+    deliveries {
+        bigint id PK
+        bigint supplier_id FK
+        bigint employee_id FK
+        varchar status
+        timestamptz received_at
+        varchar invoice_number UK
+    }
+    delivery_items {
+        bigint delivery_id PK,FK
+        bigint game_id PK,FK
+        integer quantity
+        numeric unit_cost
+    }
+```
+
+У заказа покупатель необязателен: для анонимной покупки `customer_id` равен NULL. На диаграмме связь со стороны покупателя следует понимать как 0 или 1 покупатель на заказ.
+
+### Запуск
+
+Нужны PostgreSQL и клиент `psql`. Создайте пустую базу `boardgames` и из каталога проекта выполните:
+
+```bash
+createdb boardgames
+psql -X -v ON_ERROR_STOP=1 -d boardgames -f schema.sql
+psql -X -v ON_ERROR_STOP=1 -d boardgames -f seed.sql
+```
+
+Скрипты рассчитаны на однократный запуск в новой пустой базе; повторный запуск без её очистки не предусмотрен. При необходимости укажите параметры подключения (`-h`, `-p`, `-U`).
+
+### Проверка на PostgreSQL 17
+
+Оба скрипта выполнены по порядку на пустой базе без ошибок. Результаты `SELECT COUNT(*)`:
+
+| Таблица | Строк |
+|---|---:|
+| customers | 20 |
+| employees | 20 |
+| games | 20 |
+| suppliers | 20 |
+| orders | 20 |
+| order_items | 25 |
+| deliveries | 20 |
+| delivery_items | 20 |
+
+Примеры тестовых случаев: у анонимного заказа `customer_id = NULL`, у невыданных заказов `issued_at = NULL`; игра 20 есть на складе, но не входит ни в один заказ; заказы 1 и 2 выданы ровно в начале ноября и декабря 2026 года (UTC). Менеджеры имеют разное количество оформленных заказов (менеджеры 1–5 — по 4, 6–10 — ни одного).
+
+Проверки неверных записей выполнялись **отдельно от `seed.sql`**, после загрузки данных:
+
+```sql
+-- Ошибка внешнего ключа order_items_order_id_fkey: заказа 999999 нет.
+INSERT INTO order_items VALUES (999999, 1, 1, 100);
+
+-- Ошибка уникальности suppliers_name_key: имя поставщика уже существует.
+INSERT INTO suppliers (name) SELECT name FROM suppliers WHERE id = 1;
+```
+
+Обе команды отклонены PostgreSQL; строки не добавлены.
